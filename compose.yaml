@@ -1,0 +1,59 @@
+# devbox runtime config for Podman (Podman Desktop / `podman compose`).
+#
+# BEFORE FIRST RUN:
+#   1. Verify GPU device nodes in the machine VM:
+#        podman machine ssh -- ls -l /dev/dri /dev/nvidia*
+#      and adjust the `devices:` list below to the real names.
+#   2. Set MODEL to a real GGUF under your models folder.
+#   3. Point the workspace / models / static folders where they live.
+
+name: devbox
+
+services:
+  devbox:
+    build: .
+    image: devbox:dev
+    container_name: devbox
+    restart: unless-stopped
+    # --- GPU passthrough (verify names first; see note above) ---
+    devices:
+      - /dev/dri/renderD128
+      - /dev/dri/card0
+      - /dev/dri/renderD129
+      - /dev/dri/card1
+      - /dev/nvidia0
+      - /dev/nvidiactl
+      - /dev/nvidia-uvm
+    volumes:
+      # Vulkan ICD metadata from the WSL2 machine VM + WSL driver-lib layer
+      - /usr/share/vulkan/icd.d:/etc/vulkan/icd.d:ro
+      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+      # Models (ext4 on the machine VM - fastest; :ro = static)
+      - ${MODELS_HOST:-/home/devbox/models}:/models:ro
+      # Live workspace
+      - ${WORKSPACE_HOST:-/home/devbox/workspace}:/workspace
+      # Hermes Agent durable state (seeded from the image on first boot)
+      - ${HERMES_HOST:-/home/devbox/hermes}:/home/hermes/.hermes
+      # Static storage from Windows (NTFS, read-only)
+      - ~/.tmp/devbox/data/static:/host-static:ro
+      # PostgreSQL data (named volume)
+      - pgdata:/var/lib/postgresql
+    ports:
+      - "2222:22"     # ssh:      ssh -p 2222 hermes@localhost
+      - "9331:9331"   # llama-server
+      - "8000:8000"   # FastAPI (your app)
+      - "5432:5432"   # postgres
+    environment:
+      PGSTART: "1"
+      LLM_SERVER: "1"
+      MODEL: /models/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf      # <- set to a real GGUF path
+      MPROJ: /models/mmproj-F16.gguf      # <- set to a real GGUF path
+      MTP: /models/mtp-gemma-4-E2B-it.gguf      # <- set to a real GGUF path
+      CTX_SIZE: "131072"
+      # LLM_DEVICE: "1"              # leave unset to auto-pick the NVIDIA index
+      # SSH_AUTHORIZED_KEYS: "ssh-ed25519 AAAA... you@host;ssh-ed25519 BBBB... you@laptop"
+      # (or drop the file at C:\data\static\.ssh\authorized_keys)
+    command: ["sleep", "infinity"]
+
+volumes:
+  pgdata:

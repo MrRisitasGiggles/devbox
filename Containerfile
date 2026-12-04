@@ -210,7 +210,7 @@ RUN curl -fsSL -o /usr/local/bin/hadolint \
 #    && rm -rf /tmp/llama.cpp
 RUN git clone --depth 1 --branch ${LLAMA_TAG} https://github.com/ggml-org/llama.cpp /tmp/llama.cpp \
     && cmake -S /tmp/llama.cpp -B /tmp/llama.cpp/build \
-         -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DLLAMA_USE_PREBUILT_UI=OFF \
+         -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DLLAMA_USE_PREBUILT_UI=OFF -DBUILD_SHARED_LIBS=OFF \
          -DBUILD_EXAMPLES=OFF -DBUILD_TESTS=OFF \
     && cmake --build /tmp/llama.cpp/build -j2 \
     && install -m0755 \
